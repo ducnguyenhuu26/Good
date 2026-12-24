@@ -1,0 +1,46 @@
+# Every experiment of the paper. `env` = environment variables of world.py; checkpoints go to results/toc<suffix>.
+# profile cpu: enough to see the effect on a laptop. gpu: numbers for the paper (training on the GPU, simulation on the CPU). full: long CPU runs.
+profiles:
+  cpu:  {steps: 4000, icl_steps: 4000, seeds: [0, 1], worlds: 100, jobs: 1, threads: 4, free_gb: 4}
+  gpu:  {steps: 20000, icl_steps: 60000, seeds: [0, 1, 2], worlds: 400, jobs: 2, threads: 4, free_gb: 8, root: ../../results/gpu, env: {TOC_NET: gated, TOC_DEVICE: cuda, TOC_BATCH: 4, TOC_POOL: 24000}}
+  full: {steps: 30000, icl_steps: 100000, seeds: [0, 1, 2, 3, 4], worlds: 500, jobs: 4, threads: 4, free_gb: 8, root: ../../results/full}
+scenarios:
+  M1_point:      {rq: main, env: {}, methods: [affine, nonlin, pointop, mono, icl], eval: [refit, main]}
+  M2_arm:        {rq: main, env: {TOC_ENV: arm}, methods: [affine, nonlin, pointop, mono, icl], eval: [refit, main]}
+  M3_rd:         {rq: main, env: {TOC_ENV: rd}, methods: [affine, nonlin, pointop, mono, icl], eval: [refit, main]}
+  M4_nonaffine:  {rq: main, env: {TOC_EXTRA: 1}, methods: [affine, nonlin, pointop, mono], eval: [main]}
+  M5_swimmer:    {steps: 8000, rq: "main, MuJoCo", env: {TOC_ENV: swimmer}, methods: [affine, nonlin, pointop, mono, icl, monochain], eval: [refit, main, longer]}
+  H1_swimmer:    {steps: 8000, rq: "RQ3: worlds with one unrecorded past change", env: {TOC_ENV: swimmer, TOC_HIST: 1}, methods: [affine, nonlin, pointop, mono, icl, monochain], eval: [main, longer]}
+  H1_point:      {rq: "RQ3: worlds with one unrecorded past change", env: {TOC_HIST: 1}, methods: [affine, nonlin, pointop, mono, icl, monochain], eval: [main, longer]}
+  H1_arm:        {rq: "RQ3: worlds with one unrecorded past change", env: {TOC_ENV: arm, TOC_HIST: 1}, methods: [affine, nonlin, pointop, mono, icl, monochain], eval: [main, longer]}
+  H1_rd:         {rq: "RQ3: worlds with one unrecorded past change", env: {TOC_ENV: rd, TOC_HIST: 1}, methods: [affine, nonlin, pointop, mono, icl, monochain], eval: [main, longer]}
+  M6_cheetah:    {steps: 8000, rq: "main, MuJoCo with contacts", env: {TOC_ENV: cheetah}, methods: [affine, nonlin, pointop, mono, icl, monochain], eval: [refit, main, longer]}
+  A2_cheetah_96: {steps: 8000, rq: more basis functions, env: {TOC_ENV: cheetah, TOC_D: 96, TOC_H: 256}, methods: [affine, nonlin, monochain], eval: [main]}
+  B1_chain_data: {rq: baseline given chains of length 1-3, env: {}, methods: [monochain, iclchain], eval: [main]}
+  B1_chain_arm:  {rq: same on the arm, env: {TOC_ENV: arm}, methods: [monochain], eval: [main]}
+  B1_chain_rd:   {rq: same on reaction-diffusion, env: {TOC_ENV: rd}, methods: [monochain], eval: [main]}
+  R1_blind:      {rq: "RQ1: when does a demo not teach, and can the learner tell", env: {}, methods: [affine], eval: [rq1, certify]}
+  R1_blind_arm:  {rq: RQ1 on the arm, env: {TOC_ENV: arm}, methods: [affine], eval: [certify]}
+  R2_budget:     {rq: "RQ2: how to split data before / after", env: {}, methods: [affine], eval: [budget]}
+  R3_worlds_120: {rq: RQ3, env: {TOC_WORLDS: 120}, methods: [affine, nonlin, pointop, mono], eval: [main]}
+  R3_worlds_300: {rq: "RQ3: how many worlds", env: {TOC_WORLDS: 300}, methods: [affine, nonlin, pointop, mono], eval: [main]}
+  R3_worlds_1200: {rq: RQ3, env: {TOC_WORLDS: 1200}, methods: [affine, nonlin, pointop, mono], eval: [main]}
+  R3_operators:  {rq: "RQ3: worlds per change, basis fixed", env: {}, methods: [mono], eval: [worlds]}
+  R4_depth:      {rq: "RQ4: error against chain length", env: {}, methods: [affine, nonlin], eval: [depth]}
+  R4_long_point: {rq: "RQ4: chains longer than any training chain", env: {}, methods: [affine, nonlin, monochain, iclchain], eval: [longer]}
+  R4_long_arm:   {rq: RQ4 on the arm, env: {TOC_ENV: arm}, methods: [affine, nonlin, monochain], eval: [longer]}
+  R4_long_rd:    {rq: RQ4 on reaction-diffusion, env: {TOC_ENV: rd}, methods: [affine, nonlin, monochain], eval: [longer]}
+  R5_rollouts:   {rq: "RQ5: learning from trajectories", env: {TOC_TRAJ: 1}, methods: [affine, nonlin, pointop, mono], eval: [main]}
+  R5_restarts:   {rq: "RQ5: restarts and curiosity", env: {}, methods: [affine], eval: [explore, restarts]}
+  A1_basis:      {rq: wider basis, env: {TOC_H: 256}, methods: [affine], eval: [main]}
+evals:   # {s} seed, {n} test worlds
+  main:     evaluate_main.py {s} {n}
+  rq1:      evaluate_theory.py {s} rq1 {n}
+  certify:  certify.py {s} {n}
+  budget:   evaluate_budget.py {s} {n} 0.5
+  worlds:   evaluate_worlds.py {s} mono
+  depth:    evaluate_depth.py wide {s}
+  longer:   evaluate_extrapolate.py {s} {n} 3,4,5
+  explore:  active.py {s} {n} 11500 32 64 128
+  restarts: active_query.py {s} {n} 15000
+  refit:    refit.py {s} 6000 240
