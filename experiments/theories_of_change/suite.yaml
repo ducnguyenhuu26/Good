@@ -34,11 +34,11 @@ scenarios:
   R5_restarts:   {rq: "RQ5: restarts and curiosity", env: {}, methods: [affine], eval: [explore, restarts]}
   A1_basis:      {rq: wider basis, env: {TOC_H: 256}, methods: [affine], eval: [main]}
   # price of removing the blind spot: ours needs the networks of M*; mono240 / mono2400 get as many chain worlds as we get dirty ones
-  P1_point:      {rq: price, env: {}, methods: [affine, mono240, mono2400, monochain], eval: [price]}
-  P1_arm:        {rq: price, env: {TOC_ENV: arm}, methods: [affine, mono240, mono2400, monochain], eval: [price]}
-  P1_rd:         {rq: price, env: {TOC_ENV: rd}, methods: [affine, mono240, mono2400, monochain], eval: [price]}
-  P1_swimmer:    {rq: price, env: {TOC_ENV: swimmer}, methods: [affine, mono240, mono2400, monochain], eval: [price]}
-  P1_cheetah:    {rq: price, env: {TOC_ENV: cheetah}, methods: [affine, mono240, mono2400, monochain], eval: [price]}
+  P1_point:      {rq: price, env: {}, methods: [affine, mono240, mono2400, monochain], eval: [price, rescore]}
+  P1_arm:        {rq: price, env: {TOC_ENV: arm}, methods: [affine, mono240, mono2400, monochain], eval: [price, rescore]}
+  P1_rd:         {rq: price, env: {TOC_ENV: rd}, methods: [affine, mono240, mono2400, monochain], eval: [price, rescore]}
+  P1_swimmer:    {rq: price, env: {TOC_ENV: swimmer}, methods: [affine, mono240, mono2400, monochain], eval: [price, rescore]}
+  P1_cheetah:    {rq: price, env: {TOC_ENV: cheetah}, methods: [affine, mono240, mono2400, monochain], eval: [price, rescore]}
 evals:   # {s} seed, {n} test worlds
   main:     evaluate_main.py {s} {n}
   rq1:      evaluate_theory.py {s} rq1 {n}
@@ -51,3 +51,4 @@ evals:   # {s} seed, {n} test worlds
   restarts: active_query.py {s} {n} 15000
   refit:    refit.py {s} 6000 240
   price:    refit.py {s} 6000 240 6 price
+  rescore:  rescore.py {s}

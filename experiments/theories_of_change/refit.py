@@ -73,4 +73,4 @@ if {"chain", "price"} & set(parts):
         out["chain"][name] = [e.mean().item(), acc]; print(f"  chain unknown, length 3, {name:13s} {diff(e, E['trained'])}  program accuracy {acc:.2f}", flush=True)
     for name in [z for z in MODELS if z.startswith("mono") and os.path.exists(f"{W.OUT}/{z}_wide_{sd}.pt") and "price" in parts]:   # no program: demo in, prediction out
         z = V.load(name, "wide", sd); e = (pred(z, q, z.transfer(fit(z, *b), fit(z, *a), fit(z, *t))) - Y).pow(2).mean((1, 2)).sqrt() / sz; out["chain"][name] = [e.mean().item()]; print(f"  chain unknown, length 3, {name:13s} {diff(e, E['trained'])}", flush=True)
-json.dump(out, open(f"{W.OUT}/{'price' if 'price' in parts else 'refit'}_{sd}.json", "w"), indent=1)
+if parts != ["none"]: json.dump(out, open(f"{W.OUT}/{'price' if 'price' in parts else 'refit'}_{sd}.json", "w"), indent=1)

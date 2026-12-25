@@ -2,7 +2,7 @@
 train skips checkpoints that exist, so it can be stopped and restarted; budgets are in steps, so a sleeping machine is harmless."""
 import argparse, concurrent.futures as cf, ctypes, glob, json, os, subprocess, sys, time, yaml
 HERE = os.path.dirname(os.path.abspath(__file__)); C = yaml.safe_load(open(f"{HERE}/suite.yaml", encoding="utf-8"))
-ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["plan", "train", "eval", "report"]); ap.add_argument("--profile", default="cpu"); ap.add_argument("--only", default=""); ap.add_argument("--seeds", default=""); ap.add_argument("--methods", default="", help="train only these")
+ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["plan", "train", "eval", "report"]); ap.add_argument("--profile", default="cpu"); ap.add_argument("--only", default=""); ap.add_argument("--seeds", default=""); ap.add_argument("--methods", default="", help="train only these"); ap.add_argument("--evals", default="", help="run only these evaluations")
 a = ap.parse_args(); P = C["profiles"][a.profile]; seeds = [int(s) for s in a.seeds.split(",")] if a.seeds else P["seeds"]
 unknown = set(filter(None, a.only.split(","))) - set(C["scenarios"]); assert not unknown, f"unknown scenarios {unknown}"
 S = {k: v for k, v in C["scenarios"].items() if not a.only or k in a.only.split(",")}
@@ -63,7 +63,7 @@ if a.cmd == "plan":
     for k, v in S.items(): print(f"{k:15s} {v['rq']:58s} missing checkpoints: {sum((folder(v['env']), m, s) in todo for m in v['methods'] for s in seeds)}/{len(v['methods'])*len(seeds)}")
     print(f"profile {a.profile}: {len(jobs)} trainings, {len(todo)} still to run")
 elif a.cmd == "train": pool(train, list(todo))
-elif a.cmd == "eval": pool(evaluate, list({(folder(v["env"]), e, s): (k, e, s) for k, v in S.items() for e in v["eval"] for s in seeds}.values()))
+elif a.cmd == "eval": pool(evaluate, list({(folder(v["env"]), e, s): (k, e, s) for k, v in S.items() for e in v["eval"] if not a.evals or e in a.evals.split(",") for s in seeds}.values()))
 else:
     for d in dict.fromkeys(folder(v["env"]) for v in S.values()):
         R = [json.load(open(f)) for f in sorted(glob.glob(f"{d}/main_*.json"))]

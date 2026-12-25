@@ -114,6 +114,102 @@ Cận này không phụ thuộc số thế giới sạch. Lặp lại một th�
 
 *Chưa chứng minh:* cận rủi ro đầy đủ cho ước lượng dùng trọng số này, vì trọng số phụ thuộc chính nhiễu của dữ liệu. Định lý 9 chỉ nói các hướng còn thấy được.
 
+## 6b. Chứng chỉ và giá (25/12/2026)
+
+Phát biểu đầy đủ và chứng minh nằm trong bản thảo trên PaperDock (`neurips_2026.tex`, `appendix.tex`). Kiểm số: `scripts/formulation_price_check.py`, `scripts/formulation_certificate_check.py`.
+
+- **Định lý 10 (lần ra đầu tiên).** Mỗi chuỗi hoặc được dữ liệu sạch xác định hoàn toàn, hoặc có một bước đầu tiên mà tại đó mọi người học đều sai ít nhất `R²·E dist²(g, V_∅)`. Dữ liệu sạch cho biết chuỗi thuộc loại nào. *Hệ quả:* nếu mọi thay đổi trước bước cuối đều đóng thì chuỗi an toàn.
+- **Định lý 11 (giá).** `r` là số hướng mới. (a) Quá khứ đóng vô giá trị với mọi `k`. (b) Mọi thiết kế, mọi người học: có quá khứ với sai số ít nhất `τ²dr/k`; thiết kế tối ưu đạt được tới hằng số 2. (c) `k` quá khứ ngẫu nhiên đáng giá `k·m/K` quá khứ rút từ `m` thay đổi mở.
+- **Định lý 12 (mẫu hữu hạn).** Ridge kéo về "không đổi gì": `Risk_w ≤ (λ‖T-I‖² + τ²d)·tr(S_w(XᵀX+λI)⁻¹)`, với mọi `X`. Quy luật phải được đo chính xác; khi đo có nhiễu xem Định lý 13.
+
+**Bảng dưới dùng đường cơ sở cũ; bảng công bằng ở mục 6c.**
+
+**Kiểm Định lý 10** (`safe_chains.py`; mạng CPU, seed 0, chuỗi dài 3, biết chương trình; chỉ sạch → thêm 240 thế giới bẩn trong 6.000; "mở" = độ mở cửa trên 10):
+
+| Môi trường | thay đổi mở | chuỗi an toàn | chuỗi không an toàn | AUC |
+|---|---|---|---|---|
+| Phản ứng-khuếch tán | inhibit, catalyst | 0,024 → 0,024 | 0,120 → 0,041 | 0,97 |
+| Điểm | wind | 0,049 → 0,050 | 0,159 → 0,065 | 0,94 |
+| Cánh tay | mix | 0,147 → 0,145 | 0,264 → 0,133 | 0,62 |
+| Swimmer | mix | 0,252 → 0,253 | 0,393 → 0,243 | 0,85 |
+| HalfCheetah | mix | 0,253 → 0,253 | 0,643 → 0,308 | 1,00 |
+
+- Ngưỡng 10 đặt *sau* khi nhìn độ mở cửa của 5 môi trường (không nhìn sai số chuỗi). Cần một môi trường mới để kiểm.
+- Ở cánh tay, chứng chỉ chỉ ra đúng chỗ thế giới bẩn có ích, nhưng dự đoán sai số tuyệt đối kém (cột AUC).
+
+**Kiểm Định lý 11c** (`collapse.py`, seed 0, 2-3 lần rút): với 240 và 480 quá khứ ngẫu nhiên, sai số lệch không quá 3,3% so với `k·m/K` quá khứ mở; với 60-120 lệch tới 10%, theo cả hai chiều.
+
+**Đối thủ gần nhất mới tìm thấy: [2611.30070](https://arxiv.org/abs/2611.30070)** (23/11/2026, workshop NeurIPS 2026). Đã có "không gian con vô hình" và tốc độ `σ²r/m` cho phép đo kết hợp, nên phần `r/k` của ta **không** được nhận là mới. Khác biệt: họ ghép thành phần tĩnh và báo cáo không dự đoán được cặp nào khó khi chưa đo kết hợp; ta ghép theo thứ tự, trạng thái sau thay đổi đầu quan sát được, nên chỗ hỏng đọc được từ thay đổi đơn.
+## 6c. Vòng phỏng đoán → bác bỏ → chứng minh (25/12/2026, đợt 2)
+
+Kiểm số chính xác: `scripts/formulation_soft_depth_record_check.py`. Kiểm trên mạng đã học: `soft.py`, `denoise.py`, `ridge_sweep.py` trong `experiments/theories_of_change`.
+
+**Nền có sẵn, không nhận là mới.** Rủi ro hồi quy khi phân phối đầu vào đổi: [2106.12108](https://arxiv.org/abs/2106.12108), [2303.12613](https://arxiv.org/abs/2303.12613), [2205.02986](https://arxiv.org/abs/2205.02986). Hỗn hợp nhiễm bẩn với tỷ lệ nhỏ `λ`, trong đó lượng thông tin tỷ lệ với `nλ²`: [1604.00306](https://arxiv.org/abs/1604.00306). Nhận dạng hệ tuyến tính chuyển mạch và không gian con đạt tới được: [1103.1349](https://arxiv.org/abs/1103.1349), [2112.02802](https://arxiv.org/abs/2112.02802). Trong các đoạn đã đọc, chưa thấy bài nào hỏi giá của việc *không ghi lại quá khứ* khi ghép thay đổi; chưa tra đủ để khẳng định.
+
+### Định lý 13 (nhiễu biến "không biết" thành "xoá")
+
+Thế giới sạch, `f ∈ V` với `E ffᵀ = S` có ảnh đúng bằng `V`. Đo được `x = f + e`, `y = Tf + η`; `e, η` trung bình 0, độc lập với nhau và với `f`; `Cov(e) = Ψ ≻ 0`; các mômen bậc 4 hữu hạn.
+
+- (a) Bình phương tối thiểu, và ridge kéo về đồng nhất với `λ` cố định, đều hội tụ về `T S (S+Ψ)⁻¹`. Toán tử này **bằng 0** trên `Ψ V^⊥`, không gian bù của `V`.
+- (b) Trừ nhiễu: `D̂ = (XᵀX - nΨ)₊`, `T̂ = I + [(Y-X)ᵀX + nΨ](D̂ + λ_n I)⁻¹`. Nếu `λ_n/n → 0` và `λ_n/√n → ∞` thì `T̂ → TΠ_V + Π_V^⊥`: đúng trên `V`, *không đổi gì* ngoài `V`.
+- (c) Với `g ⊥ V` và `Ψ = νI`: (a) sai `‖Tg‖²`, (b) sai `‖(T-I)g‖²`. Sửa nhiễu có lợi khi và chỉ khi `⟨Tg, g⟩ > ½‖g‖²`. Dữ liệu sạch không cho biết điều kiện này có đúng không.
+
+*Chứng minh.* (a) Luật số lớn: `XᵀX/n → S+Ψ`, `YᵀX/n → TS`, còn `λ/n → 0`. Lấy `g = Ψv`, `v ⊥ V`: `(S+Ψ)v = Ψv = g` vì `Sv = 0`, nên `(S+Ψ)⁻¹g = v` và `TSv = 0`. `ΨV^⊥ ∩ V = 0` vì `Ψv ∈ V` kéo theo `vᵀΨv = 0`. (b) Đặt `μ = λ_n/n`. `(Y-X)ᵀX/n + Ψ = (T-I)S + O_p(n^{-1/2})`, `D̂/n = S + O_p(n^{-1/2})` (phép chiếu lên nón nửa xác định dương không giãn). Chuẩn của `(D̂/n+μI)⁻¹` không quá `1/μ`, nên phần do dao động ở tử số là `O_p(n^{-1/2}/μ) = O_p(√n/λ_n) → 0`. Ở mẫu số: `(T-I)S[(D̂/n+μ)⁻¹ - (S+μ)⁻¹] = -(T-I)S(S+μ)⁻¹(D̂/n - S)(D̂/n+μ)⁻¹`, và `‖S(S+μ)⁻¹‖ ≤ 1`, nên cũng là `O_p(√n/λ_n)`. Còn lại `(T-I)S(S+μ)⁻¹ → (T-I)Π_V`. (c) `‖Tg‖² - ‖(T-I)g‖² = 2⟨Tg,g⟩ - ‖g‖²`. ∎
+
+**Đã tự bác bỏ một bản sai:** ban đầu tôi viết `λ ~ √n` là đủ. Mô phỏng cho sai số khoảng 0,5 và không giảm, trong khi lý thuyết là 0,040. Với `λ ~ n^{3/4}` thì 0,049 → 0,042 → 0,039.
+
+**Trên mạng đã học** (phần hướng mới mà toán tử còn giữ lại): không sửa nhiễu phần lớn 0,12-0,74; sửa nhiễu khoảng 1,00. Đúng cơ chế.
+
+**Hệ quả: đường cơ sở cũ làm hiệu ứng trông lớn hơn thật.** Bảng dưới dùng đường cơ sở sạch *mạnh nhất*: sửa nhiễu, `λ` chọn tốt nhất ngay trên bài kiểm tra chuỗi. Bên bẩn chỉ chọn `λ` trên thay đổi đơn, rồi lấy bản tốt hơn trong hai bản (sửa / không sửa nhiễu). Chuỗi dài 3, biết chương trình, 240 thế giới bẩn.
+
+| Mô hình (seed) | không an toàn: sạch, cách cũ | sạch mạnh nhất | có bẩn | lợi ích | chuỗi an toàn |
+|---|---|---|---|---|---|
+| Phản ứng-khuếch tán (0) | 0,115 | 0,066 | 0,042 | 0,023 ± 0,005 | +0,003 |
+| Phản ứng-khuếch tán (1) | 0,095 | 0,071 | 0,050 | 0,022 ± 0,006 | +0,003 |
+| Điểm (0) | 0,163 | 0,100 | 0,064 | 0,036 ± 0,011 | +0,000 |
+| Điểm (1) | 0,122 | 0,090 | 0,061 | 0,029 ± 0,011 | -0,002 |
+| Cánh tay (0) | 0,245 | 0,232 | 0,129 | 0,103 ± 0,024 | +0,002 |
+| Cánh tay (1) | 0,246 | 0,220 | 0,141 | 0,079 ± 0,024 | -0,002 |
+| Swimmer (0) | 0,376 | 0,325 | 0,238 | 0,087 ± 0,018 | +0,001 |
+| Swimmer (1) | 0,390 | 0,311 | 0,250 | 0,061 ± 0,012 | +0,002 |
+| HalfCheetah (0) | 0,635 | 0,437 | 0,303 | 0,135 ± 0,023 | +0,004 |
+
+Chứng chỉ đứng vững ở 9/9 mô hình. Lợi ích giảm còn 20-44% sai số. **Mọi con số "chỉ sạch" ở mục 6b, 7, 7b và trong các bảng GPU dùng cách cũ, phải chạy lại bằng `denoise.py` và `ridge_sweep.py`.**
+
+### Định lý 14 (một lần ra là đủ khi nào)
+
+`V_0 = V`, `V_{h+1} = V_h + Σ_i T_i V_h`; `h*` là chỉ số nhỏ nhất có `V_{h+1} = V_h`.
+
+- (a) `h* ≤ D - dim V`, và `V_h = V_{h*}` với mọi `h ≥ h*`.
+- (b) Dữ liệu với mọi quá khứ dài tới `h` xác định mọi chuỗi dài tới `h+1`; nếu `h ≥ h*`, xác định chuỗi dài **bất kỳ**.
+- (c) Nếu `h < h*`, có một chuỗi dài đúng `h+2` không xác định, dù thay đổi cuối của nó là gì.
+
+*Chứng minh.* (a) Dãy tăng, mỗi bước chưa dừng tăng ít nhất 1 chiều; nếu `V_{h+1} = V_h` thì `T_iV_h ⊆ V_h`. (b) Các toán tử được xác định trên `V_h`; quy luật trước bước cuối của chuỗi dài `h+1` nằm trong `V_h`; khi `h ≥ h*` thì `V_h` bất biến. (c) `V_{h+1} ⊄ V_h` nên có từ dài `h+1` đưa một quy luật sạch ra khỏi `V_h`; áp dụng lập luận của Định lý 10 với `V_h` thay cho `V`. ∎ (Không gian con đạt tới được là khái niệm cổ điển; phần của ta là đọc nó thành độ dài quá khứ cần có.)
+
+**Trên mạng đã học:** 240 thế giới có hai thay đổi cũ so với 240 thế giới có một thay đổi cũ, *cùng số quá khứ mở*, chuỗi dài 4. Chênh lệch: rd -0,0008 ± 0,0003; điểm +0,0003 ± 0,0003; swimmer -0,0012 ± 0,0005; cheetah -0,0047 ± 0,0012; cánh tay -0,0093 ± 0,0043. So với lợi ích của một thay đổi cũ (0,036-0,093), phần thêm là 0-5%, riêng cánh tay 20%. `h* = 1` là xấp xỉ tốt ở 4 môi trường.
+
+### Định lý 15 (giá của việc không ghi lại quá khứ)
+
+Một hướng mới. `N` thế giới độc lập, mỗi thế giới bẩn với xác suất `ε`, `k = εN`. Thành phần thật trên hướng mới: `b = 0` nếu sạch, `b ~ N(0,s)` nếu bẩn. Đo `x = b + e`, `e ~ N(0,ν)`; `y = θb + η`, `η ~ N(0,τ²)`. Cần ước lượng `θ`.
+
+- (a) *Không biết thế giới nào bẩn.* Nếu `s(1/ν + θ²/τ²) ≤ ½`, mọi ước lượng đều có rủi ro xấu nhất trên `{θ, -θ}` ít nhất `θ²/4` khi `k ≤ √((1-ε)N) · √ν τ / (3,6 s|θ|)`.
+- (b) *Đạt được:* `θ̂ = Σxy/(ks)` có rủi ro `Nντ²/(k²s²) + O(1/k)`. Vậy `k` cỡ `√N` là cần và đủ.
+- (c) *Biết thế giới nào bẩn:* rủi ro `O(1/k)`, không phụ thuộc `N`.
+- (d) Bình phương tối thiểu gộp không bao giờ xuống dưới khoảng `θ²(ν/(s+ν))²`, dù bao nhiêu thế giới bẩn.
+
+*Chứng minh.* (a) Gọi `p_0` là mật độ khi sạch, `q_θ` khi bẩn, `p_θ = (1-ε)p_0 + εq_θ`. Với `b, b'` độc lập, `∫q_θq_θ'/p_0 = E exp(bb'(1/ν + θθ'/τ²)) = (1 - s²(1/ν+θθ'/τ²)²)^{-1/2}`. Do đó `∫(q_θ - q_{-θ})²/p_0 = 2[(1-z_+)^{-1/2} - (1-z_-)^{-1/2}]`, `z_± = s²(1/ν ± θ²/τ²)²`, `z_+ - z_- = 4s²θ²/(ντ²)`, `z_± ≤ ¼`; định lý giá trị trung bình cho cận `6,2 s²θ²/(ντ²)`. Vì `p_{-θ} ≥ (1-ε)p_0`, `KL ≤ N ε²/(1-ε) · 6,2 s²θ²/(ντ²)`. Khi vế phải `≤ ½`, Pinsker cho khoảng cách biến phân `≤ ½`, và Le Cam hai điểm cho `θ²(1-½)/2`. (b) `E xy = θb²` trung bình `θs` ở thế giới bẩn, 0 ở thế giới sạch; phương sai `ντ²` mỗi thế giới sạch. (c) Bỏ thế giới sạch. (d) Hệ số suy giảm, Định lý 8 với `k/N ≤ 1`. ∎
+
+Mô phỏng (`N` = 1.000, 4.000, 16.000): cần 145, 284, 555 thế giới bẩn khi không ghi (số mũ 0,48, lý thuyết 0,5); 47, 47, 38 khi có ghi. Thông số này (`s(1/ν+θ²/τ²) = 1,25`) nằm ngoài điều kiện của (a), nên chỉ minh hoạ (b) và (c); với (a) mới kiểm số được công thức tích phân và hằng số 6,2. Công cụ (hỗn hợp nhiễm bẩn, Le Cam) là cổ điển.
+
+**Phạm vi.** Chỉ khi nhiễu lớn. Trên mạng, ở mức 1%, phép thử từng thế giới nhận ra 99-100% thế giới có quá khứ mở (cánh tay 71%), nên ở đây ghi chép gần như miễn phí. Dự báo chờ GPU: đo mỗi quy luật bằng ít điểm hơn thì giá trị của ghi chép phải lộ ra.
+
+### Mệnh đề 16 (dạng không cần ngưỡng) và chỗ nó thất bại
+
+Tiên nghiệm Gauss `T - I` có phần tử `N(0,ρ²)`, quy luật đo chính xác: rủi ro Bayes nhỏ nhất tại quá khứ `w` **bằng đúng** `τ²D·tr(S_w(XᵀX + (τ²/ρ²)I)⁻¹)`, đạt bởi ridge kéo về đồng nhất với `λ = τ²/ρ²`. *Chứng minh.* Thiên lệch cho `ρ²λ²D tr(S_wA⁻²)`, nhiễu cho `τ²D tr(S_wA⁻¹XᵀXA⁻¹)`, `A = XᵀX+λI`; vì `ρ²λ = τ²`, tổng là `τ²D tr(S_wA⁻¹(λI+XᵀX)A⁻¹)`. ∎
+
+**Trên mạng, dự báo này chỉ đúng một phần.** Tương quan hạng với sai số đo được của 36 cặp (so với độ mở cửa): rd 0,95 (0,79), điểm 0,87 (0,76), cánh tay 0,57 (0,52), cheetah 0,52 (0,48), swimmer 0,70 (0,76). Độ lớn dự đoán thấp hơn thật hàng chục lần, và nó đoán sai giá trị của quá khứ đóng (điểm: đoán 29%, đo 0%; swimmer: 32% và 3%). **Không** dùng nó thay ngưỡng, và chuyện quá khứ "đóng" có ích ở cánh tay vẫn chưa giải thích được.
+
+
 ## 7. Dự báo và kiểm tra
 
 > **Đọc trước, 24/12 tối.** Các bảng trên quy luật thật trong mục này dùng bình phương tối thiểu gần như không ràng buộc. Ở hướng chưa thấy, nó đoán toán tử bằng 0 ("xoá sạch"), một phỏng đoán rất tệ. So với phỏng đoán "không đổi gì", lợi ích của thế giới bẩn **nhỏ hơn nhiều**:
@@ -299,7 +395,32 @@ Bài không hứa mô hình tốt nhất trên mọi môi trường. Bài hứa 
 
 - 960 thế giới "đóng" gần như vô giá trị ở bốn môi trường; ở cánh tay vẫn giúp khoảng một phần ba (0,012 so với 0,036 của 240 thế giới theo thiết kế). Đây là chỗ dự đoán chưa khớp, phải nêu trong bài.
 - 60 thế giới theo thiết kế ngang khoảng 120-480 thế giới ngẫu nhiên. Từ 480 trở lên hai cách ngang nhau: thiết kế giảm **giá**, không giảm sai số cuối.
-- Đối thủ cùng ngân sách: `mono240`, `mono2400` (mô hình không chương trình, 24.000 thế giới, trong đó 240 hoặc 2.400 có chuỗi) và `monochain` (24.000, tất cả có chuỗi). Chưa huấn luyện trên GPU.
+- Đối thủ cùng ngân sách: `mono240`, `mono2400` (mô hình không chương trình, 24.000 thế giới, trong đó 240 hoặc 2.400 có chuỗi) và `monochain` (24.000, tất cả có chuỗi). Kết quả GPU ở bảng dưới.
+
+**P1 trên GPU, trung bình 3 seed (25/12/2026; cách ước lượng CŨ).** Biết chương trình, chuỗi dài 3:
+
+| Môi trường | chỉ sạch (cũ) | thiết kế, 60 | thiết kế, 240 | ngẫu nhiên, 60 | ngẫu nhiên, 240 | đóng, 960 |
+|---|---|---|---|---|---|---|
+| Phản ứng-khuếch tán | 0,069 | 0,018 | 0,010 | 0,032 | 0,015 | 0,068 |
+| Điểm | 0,060 | 0,036 | 0,034 | 0,049 | 0,035 | 0,060 |
+| Cánh tay | 0,150 | 0,092 | 0,084 | 0,121 | 0,089 | 0,137 |
+| Swimmer | 0,246 | 0,196 | 0,190 | 0,208 | 0,193 | 0,244 |
+| HalfCheetah | 0,362 | 0,245 | 0,239 | 0,260 | 0,241 | 0,331 |
+
+Phải tự suy ra chương trình (ta dùng 240 thế giới bẩn; số trong ngoặc là số thế giới có chuỗi của đối thủ):
+
+| Môi trường | ta | mono240 (240) | mono2400 (2.400) | monochain (24.000) |
+|---|---|---|---|---|
+| Phản ứng-khuếch tán | **0,010** | 0,191 | 0,025 | 0,015 |
+| Điểm | **0,028** | 0,293 | 0,081 | 0,035 |
+| Cánh tay | 0,077 | 0,188 | 0,090 | **0,065** |
+| Swimmer | 0,190 | 0,260 | 0,175 | **0,158** |
+| HalfCheetah | 0,237 | 0,281 | 0,227 | **0,206** |
+
+- Cùng ngân sách (240): sai số của ta thấp hơn ở 15/15 mô hình. Đối thủ có gấp 10 lần: ta thấp hơn ở 3 môi trường, cao hơn ở Swimmer và HalfCheetah. Đối thủ có gấp 100 lần: ta thấp hơn ở 2, cao hơn ở 3.
+- Ở điểm, ngẫu nhiên hơn thiết kế một chút khi có 960 thế giới (0,030 so với 0,034): thiết kế tối ưu dồn hết vào wind.
+- Thế giới "đóng" vẫn giảm khoảng 9% ở HalfCheetah và ở cánh tay seed 0 (16%). Nghi do ước lượng cũ yếu vì nhiễu, chưa kiểm trên GPU.
+- Cột "chỉ sạch" là cách cũ nên **chưa được đưa vào bài**. Chấm lại bằng `rescore.py` (không huấn luyện, có so cặp với từng đối thủ).
 
 **Chọn môi trường.** Tiêu chí theo bài toán, không theo kết quả: (a) thay đổi ghép được và có thứ tự; (b) có thể mô phỏng trạng thái trước và sau; (c) có loại động lực khác nhau (chất điểm, phương trình đạo hàm riêng, robot, chất lưu, va chạm). Cả 5 môi trường đạt tiêu chí nên giữ cả 5. Hình minh hoạ dùng điểm, phản ứng-khuếch tán và HalfCheetah; bảng chính báo đủ 5, kể cả chỗ monochain thắng và chỗ cánh tay lệch.
 
