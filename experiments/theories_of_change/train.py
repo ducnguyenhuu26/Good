@@ -4,7 +4,7 @@ import torch, torch.nn.functional as F
 import world as W
 from models import *
 
-MODELS = dict(affine=Affine, nonlin=NonlinearOp, pointop=PointOp, mono=MonoLatent, icl=ICL, affinebal=Affine, monochain=MonoLatent, iclchain=ICL)  # *chain: trained directly on random chains of length 1-3 (extra data); affinebal: worlds drawn with design weights
+MODELS = dict(affine=Affine, nonlin=NonlinearOp, pointop=PointOp, mono=MonoLatent, icl=ICL, affinebal=Affine, monochain=MonoLatent, iclchain=ICL, mono240=MonoLatent, mono2400=MonoLatent)  # *chain: trained directly on random chains of length 1-3 (extra data); affinebal: worlds drawn with design weights; monoN: mono whose pool has N chain worlds, the rest clean single changes
 
 
 def pred(m, x, c): return (m.feat(x) @ c[..., None])[..., 0].reshape(x.shape[0], -1, W.DY)
@@ -44,6 +44,33 @@ def balance(m, every=200):
     POOL["age"] += 1; return POOL["w"]
 
 
+def budget_words(M, N, g):
+    """M - N worlds with one change, then N/2 chains of length 2-3 that are each seen in two worlds."""
+    H = N // 2; w = torch.full((M, 3), -1); w[:M - N, 0] = torch.arange(M - N) % W.K; c = torch.randint(W.K, (H, 3), generator=g)
+    c[torch.arange(3) >= torch.randint(2, 4, (H, 1), generator=g)] = -1; w[M - N:] = c.repeat(2, 1); return w
+
+
+def budget_pairs(M, N, B, g):
+    """Demo world a and target world b with the same chain; every second pair comes from the chain worlds."""
+    S = (M - N) // W.K * W.K; a = torch.randint(S, (B,), generator=g); b = (a + W.K * torch.randint(S // W.K, (B,), generator=g)) % S
+    c = torch.randint(N, (B,), generator=g); k = torch.arange(B) % 2 == 1; a, b = torch.where(k, M - N + c, a), torch.where(k, M - N + (c + N // 2) % N, b)
+    return a, torch.where(torch.rand(B, generator=g) < .25, a, b)
+
+
+def budget_loss(m, g, B, wide, n, M, N):
+    """Program-free model on the SAME number of worlds as ours: M - N clean single changes and N worlds with a chain of length 2-3 (N/2 chains, two worlds each).
+    Half of every batch comes from the chain worlds, otherwise they would hardly be seen."""
+    if not POOL:
+        w = budget_words(M, N, g)
+        file = f"{W.OUT}/pool_single_{g.initial_seed()}_{M}_{n}.pt"; g2 = torch.Generator().manual_seed(g.initial_seed() + 50000)
+        def sim(v): f = W.sample_laws(len(v), g2, wide); o = torch.full_like(v, -1); return [W.context(f, z, n, g2) for z in (o, o, v, v)]
+        clean = [tuple(z[:M - N] for z in c) for c in torch.load(file)] if W.MUJOCO and os.path.exists(file) else sim(w[:M - N, :1]); d = [tuple(torch.cat(z) for z in zip(p, q)) for p, q in zip(clean, sim(w[M - N:]))]
+        assert all(torch.isfinite(y).all() and y.abs().max() < 50 for _, y in d), "unstable simulation"; POOL["d"] = [tuple(z.to(DEV) for z in c) for c in d]
+    a, b = budget_pairs(M, N, B, g)
+    D = lambda k, j: (POOL["d"][k][0][j], POOL["d"][k][1][j]); q0, t0 = D(1, b); q1, t1 = D(3, b); cg = fit(m, *D(0, b))
+    return F.mse_loss(pred(m, q0, cg), t0) + F.mse_loss(pred(m, q1, fit(m, *D(2, b))), t1) + 2 * F.mse_loss(pred(m, q1, m.transfer(fit(m, *D(0, a)), fit(m, *D(2, a)), cg)), t1)
+
+
 def pool_loss(name, m, g, B, wide, n, M=6000):
     """Trajectory data only: every world gives two rollouts before and two after ONE change (context, target)."""
     if not POOL:
@@ -69,6 +96,7 @@ def pool_loss(name, m, g, B, wide, n, M=6000):
 
 
 def loss_fn(name, m, g, B, wide, n=64):
+    if name[4:].isdigit(): return budget_loss(m, g, B, wide, n, int(os.environ.get("TOC_POOL", 6000)), int(name[4:]))
     if W.TRAJ or W.WORLDS or W.MUJOCO: return pool_loss(name, m, g, B, wide, n, W.WORLDS or int(os.environ.get("TOC_POOL", 6000)))
     assert name != "affinebal", "design weights need a fixed set of worlds (TOC_WORLDS)"
     C, O = (lambda *z: tuple(v.to(DEV) for v in W.context(*z))), (lambda *z: tuple(v.to(DEV) for v in W.observe(*z)))   # worlds are simulated on the CPU

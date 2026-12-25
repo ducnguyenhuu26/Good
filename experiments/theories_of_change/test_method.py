@@ -87,3 +87,11 @@ def test_design_weights_keep_rare_directions():
     assert ((U @ A * U).sum(1)[:, None] >= (U @ x.T) ** 2 / 8 * .99).all()
     q = torch.ones(400).double(); q[4:] = 1e4; v = 2 * design(x, Z, q, 3000) - q / q.sum(); B = x.T @ (x * v[:, None]) + 10 * Z; assert torch.allclose(A, B, atol=2e-2)
     q = q / q.sum(); C = x.T @ (x * q[:, None]); assert C[5:, 5:].diagonal().max() < 1e-4 < .05 < (B - 10 * Z)[5:, 5:].diagonal().min()
+
+
+def test_equal_budget_baseline_pairs_the_same_chain():
+    """monoN sees exactly N chain worlds, and a demo is always paired with a world that went through the same chain."""
+    import world as W
+    from train import budget_pairs, budget_words
+    g = torch.Generator().manual_seed(0); w = budget_words(1000, 240, g); n = (w >= 0).sum(1); assert (n[:760] == 1).all() and (n[760:] >= 2).all()
+    a, b = budget_pairs(1000, 240, 4000, g); assert (w[a] == w[b]).all() and .6 < (a != b).float().mean() < .85 and (a >= 760).float().mean() == .5

@@ -29,6 +29,13 @@ python suite.py eval   --profile gpu --only M1_point,M2_arm,M3_rd,M5_swimmer,M6_
 python suite.py report --profile gpu --only M1_point,M2_arm,M3_rd,M5_swimmer,M6_cheetah
 ```
 
+Phép thử giá và đối thủ cùng ngân sách, sau khi đã có mạng của lô trên:
+
+```
+python suite.py train --profile gpu --only P1_rd,P1_cheetah,P1_point,P1_swimmer,P1_arm
+python suite.py eval  --profile gpu --only P1_rd,P1_cheetah,P1_point,P1_swimmer,P1_arm
+```
+
 - Kết quả vào `results/gpu/`, tách khỏi bản CPU. Mô hình đã xong được bỏ qua, nên dừng rồi chạy lại lệnh cũ là được.
 - Bỏ `--only` để chạy mọi kịch bản. Lỗi của từng lượt nằm trong `results/gpu/toc_*/TÊN.SEED.log`.
 - Huấn luyện trên GPU; mô phỏng và chấm điểm trên CPU. Lượt đầu ở mỗi môi trường MuJoCo phải mô phỏng dữ liệu vài phút, các lượt sau dùng lại file `pool_*.pt`.

@@ -238,7 +238,70 @@ Lợi ích = sai số (tương đối, độ dài 2, biết chương trình) khi
 
 Hơn gieo ngẫu nhiên ở ba môi trường, ngang ở cánh tay; mức hơn nhỏ so với lợi ích của việc có thế giới bẩn. Khoảng tin cậy chỉ tính trên các thế giới kiểm tra, không tính dao động giữa các seed huấn luyện.
 
-- *Chưa kiểm:* seed thứ ba; mạng lớn, huấn luyện dài trên GPU; HalfCheetah đang chạy.
+**Kiểm trên môi trường để dành: HalfCheetah** (có va chạm; một seed, 8.000 bước; không dùng khi phát triển độ mở cửa và cách gieo). Độ mở cửa: mix 184, các thay đổi khác dưới 3; thiết kế chọn mix 100%. Lợi ích đo được sau mix: 0,418; sau mọi thay đổi khác không quá 0,013. Ví dụ mix→mix 0,975 → 0,481; mix→damp 0,653 → 0,247. Điểm một bước 0,368 và 0,370.
+
+- Chuỗi dài 3 phải tự suy ra: mạng ban đầu 0,290; ước lượng lại chỉ với dữ liệu sạch 0,302 (kém hơn); có 240 thế giới bẩn theo thiết kế 0,272 (-0,018 ± 0,013).
+- So với gieo ngẫu nhiên, thiết kế chỉ hơn 0,003 ± 0,003 ở độ dài 3.
+- *Dè dặt:* mix cũng là thay đổi mở cửa ở cánh tay và Swimmer, nên đây chưa phải một loại thay đổi hoàn toàn mới. Sai số một bước còn cao.
+
+**Lần chạy GPU đầu tiên** (phản ứng-khuếch tán, seed 0, mạng `gated`, 20.000 bước, lô gấp 4). Chuỗi dài 3 phải tự suy ra, cùng 200 thế giới kiểm tra với bản CPU:
+
+| | mạng ban đầu | ước lượng lại, chỉ sạch | ước lượng lại, 240 thế giới bẩn theo thiết kế |
+|---|---|---|---|
+| CPU, 4.000 bước | 0,045 | 0,051 | 0,034 |
+| GPU, 20.000 bước | 0,026 | 0,032 | 0,010 |
+
+Mạng tốt hơn không xoá được khoảng cách: lợi ích tương đối tăng từ 24% lên 61%. Độ mở cửa vẫn chỉ inhibit (227); thiết kế chọn inhibit 57%, catalyst 43%. Theo cặp (biết chương trình, một nửa thế giới bẩn): inhibit→catalyst 0,224 → 0,017. Bảng này là seed 0.
+
+Đủ 3 seed trên GPU, cùng môi trường:
+
+| seed | mạng ban đầu | ước lượng lại, chỉ sạch | 240 thế giới bẩn theo thiết kế | độ mở cửa của inhibit | inhibit→catalyst |
+|---|---|---|---|---|---|
+| 0 | 0,026 | 0,032 | 0,010 | 227 | 0,224 → 0,017 |
+| 1 | 0,023 | 0,031 | 0,010 | 232 | 0,242 → 0,020 |
+| 2 | 0,026 | 0,032 | 0,010 | 232 | 0,202 → 0,016 |
+
+Cả 5 cặp cải thiện nhiều nhất ở mỗi seed đều bắt đầu bằng inhibit (15/15). Mô hình không có chương trình, cùng dữ liệu một thay đổi (`mono`): 0,016 ở độ dài 1 nhưng 0,656 ở độ dài 3. *Dè dặt:* ba seed dùng chung thế giới kiểm tra; mới một môi trường; `mono` chưa từng thấy chuỗi khi học nên không phải đối thủ mạnh.
+
+**Cả 5 môi trường trên GPU, trung bình 3 seed.** Chuỗi dài 3 phải tự suy ra (200 thế giới kiểm tra, MuJoCo 100):
+
+| Môi trường | mạng ban đầu | ước lượng lại, chỉ sạch | 240 thế giới bẩn theo thiết kế | giảm so với mạng ban đầu | thiết kế chọn (seed 0) |
+|---|---|---|---|---|---|
+| Phản ứng-khuếch tán | 0,025 | 0,032 | 0,010 | 60% | inhibit 57%, catalyst 43% |
+| Điểm | 0,041 | 0,041 | 0,028 | 32% | wind 100% |
+| Cánh tay | 0,090 | 0,100 | 0,077 | 14% | sat 56%, mix 44% |
+| Swimmer | 0,213 | 0,210 | 0,190 | 11% | mix 40%, wind 40%, sat 20% |
+| HalfCheetah | 0,269 | 0,273 | 0,237 | 12% | mix 91%, sat 9% |
+
+Tốt hơn cả hai cột sạch ở 15/15 mô hình. Trong 75 cặp cải thiện nhiều nhất (5 cặp mỗi mô hình), cả 75 đều bắt đầu bằng một thay đổi mà thiết kế chọn. Ở cánh tay, điểm cao nhất thuộc về sat nhưng cặp cải thiện nhiều nhất là mix→damp, nên thứ hạng của độ mở cửa không phải lúc nào cũng trùng thứ hạng lợi ích.
+
+**Đối thủ được học trên chuỗi thật (`monochain`) thắng mạng ban đầu của ta trên MuJoCo** (400 thế giới, độ dài 3): Swimmer 0,152 so với 0,208; HalfCheetah 0,206 so với 0,280. Nó cũng dưới mốc tham chiếu (0,178 và 0,236), vì mốc này ước lượng quy luật từ dữ liệu có nhiễu. Kết quả CPU "ngang monochain" không còn đúng khi mạng lớn. Monochain dùng 24.000 thế giới có chuỗi; so ở cùng ngân sách 240 thế giới thì chưa làm. Phần sai số còn lại của ta trên MuJoCo phần lớn nằm ở bước ước lượng quy luật: ở độ dài 1, ta 0,236 và 0,314, mốc 0,241 và 0,324.
+
+- *Chưa kiểm:* thiết kế so với gieo ngẫu nhiên trên GPU, và chuỗi dài 4-5 (số có trong thư mục `eval`, chưa đọc); so với monochain ở cùng ngân sách.
+
+### Thiết kế thí nghiệm của bài (25/12/2026)
+
+Bài không hứa mô hình tốt nhất trên mọi môi trường. Bài hứa ba điều kiểm được, tính từ dữ liệu sạch trước khi xem chuỗi nào:
+
+1. **Ở đâu có điểm mù:** cặp nào hỏng, và cặp nào *không* hỏng.
+2. **Giá:** cần bao nhiêu thế giới bẩn, và quá khứ nào đáng giá.
+3. **Khi nào không cần:** thế giới bẩn có quá khứ "đóng" (độ mở cửa thấp) không giúp gì, dù nhiều.
+
+**Đối chứng và giá** (CPU, seed 0, 2 lần rút, biết chương trình, chuỗi dài 3; "đóng" = ba thay đổi có độ mở cửa thấp nhất):
+
+| Môi trường | chỉ sạch | thiết kế, 30 | thiết kế, 240 | ngẫu nhiên, 30 | ngẫu nhiên, 240 | **đóng, 960** |
+|---|---|---|---|---|---|---|
+| Phản ứng-khuếch tán | 0,084 | 0,045 | 0,036 | 0,058 | 0,038 | **0,085** |
+| Điểm | 0,086 | 0,065 | 0,061 | 0,083 | 0,065 | **0,087** |
+| Swimmer | 0,292 | 0,257 | 0,245 | 0,284 | 0,249 | **0,291** |
+| HalfCheetah | 0,361 | 0,278 | 0,270 | 0,301 | 0,275 | **0,355** |
+| Cánh tay | 0,176 | 0,167 | 0,141 | 0,169 | 0,144 | **0,164** |
+
+- 960 thế giới "đóng" gần như vô giá trị ở bốn môi trường; ở cánh tay vẫn giúp khoảng một phần ba (0,012 so với 0,036 của 240 thế giới theo thiết kế). Đây là chỗ dự đoán chưa khớp, phải nêu trong bài.
+- 60 thế giới theo thiết kế ngang khoảng 120-480 thế giới ngẫu nhiên. Từ 480 trở lên hai cách ngang nhau: thiết kế giảm **giá**, không giảm sai số cuối.
+- Đối thủ cùng ngân sách: `mono240`, `mono2400` (mô hình không chương trình, 24.000 thế giới, trong đó 240 hoặc 2.400 có chuỗi) và `monochain` (24.000, tất cả có chuỗi). Chưa huấn luyện trên GPU.
+
+**Chọn môi trường.** Tiêu chí theo bài toán, không theo kết quả: (a) thay đổi ghép được và có thứ tự; (b) có thể mô phỏng trạng thái trước và sau; (c) có loại động lực khác nhau (chất điểm, phương trình đạo hàm riêng, robot, chất lưu, va chạm). Cả 5 môi trường đạt tiêu chí nên giữ cả 5. Hình minh hoạ dùng điểm, phản ứng-khuếch tán và HalfCheetah; bảng chính báo đủ 5, kể cả chỗ monochain thắng và chỗ cánh tay lệch.
 
 ## 8. Tính mới và chỗ dễ bị đánh
 

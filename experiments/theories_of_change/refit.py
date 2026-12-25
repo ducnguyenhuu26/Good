@@ -3,10 +3,12 @@ usage: refit.py SEED [WORLDS] [DIRTY] [TESTS_PER_PAIR] [PARTS]   PARTS from: sco
 The network was trained on clean worlds. Ridge toward 'nothing changes'; its strength is chosen on held-out SINGLE changes, never on chains.
 score: opening score of each change, from clean data only.  pairs: error of every (past -> next) pair without / with many dirty worlds (program known).
 seed: DIRTY worlds with random pasts, with the top opener only, or with pasts chosen by the optimal design of Theorem 3 (clean data only).
-chain: the real task, a chain of length 3 read off one demo world."""
+chain: the real task, a chain of length 3 read off one demo world.
+price (only when asked for; writes price_SEED.json): error against the NUMBER of dirty worlds, for pasts chosen by the design, at random, or among
+the three changes with the LOWEST opening score (control: theory says these are worth nothing), next to program-free models on the same tests."""
 import json, os, sys, torch, world as W, evaluate as V
 from method import Theory
-from train import fit, pred
+from train import MODELS, fit, pred
 torch.set_grad_enabled(False); torch.set_num_threads(int(os.environ.get("TOC_THREADS", 3))); arg = sys.argv[1:] + [""] * 5
 sd, N, k, T = int(arg[0]), int(arg[1] or 6000), int(arg[2] or 240), int(arg[3] or 12); parts = (arg[4] or "score,pairs,seed,chain").split(",")
 m = V.load("affine", "wide", sd); K, d = W.K, m.d; I = torch.eye(d + 1).double(); J = torch.cat([torch.zeros(1, d), torch.eye(d)]).double(); POOL = int(os.environ.get("TOC_POOL", 6000))
@@ -57,10 +59,18 @@ if "seed" in parts:
     base = (score(A0, two), score(A0, t3)); print(f"  {k} dirty worlds, program known, length 2 / 3 (difference to random pasts), 3 draws; clean only {base[0].mean():.3f} / {base[1].mean():.3f}; network as trained {score(trained, two).mean():.3f} / {score(trained, t3).mean():.3f}")
     for name, e in R.items(): print(f"    {name:11s} {diff(e[0], R['random'][0])}   {diff(e[1], R['random'][1])}", flush=True)
     out["seeding"] = {n: e.mean(1).tolist() for n, e in R.items()}
-if "chain" in parts:
+if "price" in parts:
+    low = torch.zeros(K).double(); low[order[-3:]] = 1 / 3; g = G_(740 + sd); t3 = test_set(torch.randint(K, (K * K * T, 3), generator=g), g); ks = (0, 30, 60, 120, 240, 480, 960); base = score(A0, t3); out["price"] = {}; out["closed"] = [names[j] for j in order[-3:]]
+    print(f"  program known, length 3, clean only {base.mean():.3f}; difference to clean only, 2 draws; control pasts: {', '.join(out['closed'])}")
+    for name, p in (("design", pi), ("random", torch.full((K,), 1 / K).double()), ("closed", low)):
+        E = [base] + [torch.stack([score(refit(pasts(p, c, G_(950 + 10 * z + sd))), t3) for z in range(2)]).mean(0) for c in ks[1:]]
+        out["price"][name] = [[c, e.mean().item(), (e - base).mean().item(), 1.96 * (e - base).std().item() / len(e) ** .5] for c, e in zip(ks, E)]; print(f"    {name:7s} " + "  ".join(f"{c}: {diff(e, base)}" for c, e in zip(ks[1:], E[1:])), flush=True)
+if {"chain", "price"} & set(parts):
     n = 100 if W.MUJOCO else 200; g = G_(20003); w = torch.randint(K, (n, 3), generator=g); none = -torch.ones_like(w); f, h = W.sample_laws(n, g), W.sample_laws(n, g); E = {}; out["chain"] = {}
     b, a, t = W.context(f, none, 64, g), W.context(f, w, 64, g), W.context(h, none, 64, g); q, _, Y = W.observe(h, w, 200, g); sz = (Y - W.law(h, none, q)).pow(2).mean().sqrt(); idx = torch.tensor([V.WORDS.index(tuple(r.tolist())) for r in w]); cl = V.classes()
-    for name, A in (("trained", trained), ("refit clean", A0), ("refit design", refit(pasts(pi, k, G_(930 + sd))))):
+    for name, A in [("trained", trained), ("refit clean", A0), ("refit design", refit(pasts(pi, k, G_(930 + sd))))] + [(f"refit design {c}", refit(pasts(pi, c, G_(930 + sd)))) for c in (60, 960) if "price" in parts]:
         m.b.copy_(A[:, 0].float()); m.A.copy_(A[:, 1:].transpose(1, 2).float() - torch.eye(d)); Q = Theory(m); lp = Q.infer(b, a); E[name] = e = (Q.transfer(lp, t, q)[0] - Y).pow(2).mean((1, 2)).sqrt() / sz; acc = (cl[lp.argmax(1)] == cl[idx]).float().mean().item()
         out["chain"][name] = [e.mean().item(), acc]; print(f"  chain unknown, length 3, {name:13s} {diff(e, E['trained'])}  program accuracy {acc:.2f}", flush=True)
-json.dump(out, open(f"{W.OUT}/refit_{sd}.json", "w"), indent=1)
+    for name in [z for z in MODELS if z.startswith("mono") and os.path.exists(f"{W.OUT}/{z}_wide_{sd}.pt") and "price" in parts]:   # no program: demo in, prediction out
+        z = V.load(name, "wide", sd); e = (pred(z, q, z.transfer(fit(z, *b), fit(z, *a), fit(z, *t))) - Y).pow(2).mean((1, 2)).sqrt() / sz; out["chain"][name] = [e.mean().item()]; print(f"  chain unknown, length 3, {name:13s} {diff(e, E['trained'])}", flush=True)
+json.dump(out, open(f"{W.OUT}/{'price' if 'price' in parts else 'refit'}_{sd}.json", "w"), indent=1)
